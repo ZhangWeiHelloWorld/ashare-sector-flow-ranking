@@ -1,16 +1,17 @@
 {
   "name": "ashare-sector-flow-ranking",
   "version": "1.0.0",
-  "description": "Remotion ranking bar-chart race animation for 2026-12-02 A-share sector capital flow in light frosted-glass flat style.",
+  "description": "Remotion ranking bar-chart race animation for 2026-12-02 A-share 32 core sectors net capital flow in light frosted-glass flat style.",
   "private": true,
   "scripts": {
     "dev": "remotion studio",
     "build": "remotion render src/index.ts SectorFlowRanking out/sector-flow-ranking-2026-12-02.mp4",
-    "still:intro": "remotion still src/index.ts SectorFlowRanking out/frame-intro.png --frame=30",
-    "still:morning": "remotion still src/index.ts SectorFlowRanking out/frame-morning.png --frame=115",
-    "still:midday": "remotion still src/index.ts SectorFlowRanking out/frame-midday.png --frame=210",
-    "still:overtake": "remotion still src/index.ts SectorFlowRanking out/frame-overtake.png --frame=255",
-    "still:finale": "remotion still src/index.ts SectorFlowRanking out/frame-finale.png --frame=340",
+    "still:frame0": "remotion still src/index.ts SectorFlowRanking out/frame-0.png --frame=0",
+    "still:open": "remotion still src/index.ts SectorFlowRanking out/frame-open.png --frame=180",
+    "still:morning": "remotion still src/index.ts SectorFlowRanking out/frame-morning.png --frame=780",
+    "still:lunch": "remotion still src/index.ts SectorFlowRanking out/frame-lunch.png --frame=1560",
+    "still:overtake": "remotion still src/index.ts SectorFlowRanking out/frame-overtake.png --frame=2220",
+    "still:finale": "remotion still src/index.ts SectorFlowRanking out/frame-finale.png --frame=3060",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
