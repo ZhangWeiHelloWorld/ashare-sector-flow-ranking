@@ -31,7 +31,6 @@ export const FPS = 60;
 export const SECONDS = 52;
 export const TOTAL_FRAMES = FPS * SECONDS; // 3120 frames
 export const TOP_N = 32;
-export const COL_ROWS = 16;
 
 export const OPENING_HOLD = 1.0; // 0.0s - 1.0s: 09:30 集合竞价开盘
 export const OPENING_END = 3.0; // 1.0s - 3.0s: 09:30 -> 09:31 首分钟资金涌入平滑过渡

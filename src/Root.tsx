@@ -1,6 +1,6 @@
 import React from 'react';
 import {Composition} from 'remotion';
-import {SectorFlowRanking} from './SectorFlowRanking';
+import {SectorFlowRanking, SectorFlowRankingProps} from './SectorFlowRanking';
 import {FPS, TOTAL_FRAMES} from './simulation';
 
 export const RemotionRoot: React.FC = () => {
@@ -10,8 +10,9 @@ export const RemotionRoot: React.FC = () => {
       component={SectorFlowRanking}
       durationInFrames={TOTAL_FRAMES}
       fps={FPS}
-      width={1920}
-      height={1080}
+      width={1080}
+      height={1920}
+      defaultProps={{showSafeArea: false} satisfies SectorFlowRankingProps}
     />
   );
 };

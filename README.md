@@ -1,23 +1,27 @@
 # A-Share Sector Capital Flow Ranking Animation (`2026-12-02`)
 
-A Remotion bar-chart race animation visualizing real-time intraday A-share sector net capital flow on **2026-12-02 (Wednesday, 09:30–15:00)** across **all 32 curated core sectors** (`19` industries + `13` concepts) from `daily-sector-flow-video`, displayed simultaneously in a dual-column (`#1–#16` | `#17–#32`) frosted-glass board at **1920×1080 · 60fps · 52 seconds**.
+A Remotion **9:16 portrait (`1080×1920`)** Douyin-safe bar-chart race animation visualizing real-time intraday A-share sector net capital flow on **2026-12-02 (Wednesday, 09:30–15:00)** across **all 32 curated core sectors** (`19` industries + `13` concepts) from `daily-sector-flow-video`, rendered at **60fps · 52 seconds**.
 
-## Visual & Motion Highlights
+## Visual & Mobile Safe-Area Highlights
 
-- **All 32 Core Sectors Simultaneously (`#1–#16` | `#17–#32`)**: Displays all 32 curated sectors (matching `daily-sector-flow-video` with the 10 overlapping/duplicate codes filtered out) across two side-by-side frosted-glass panels with smooth cross-column rank transitions.
-- **Zero-Blank Opening (`frame = 0`)**: Starts immediately with the complete dual-column board, `09:30` auction state, live three-market turnover, and all 32 opening bars visibly populated.
+- **Single-Column All-32 Layout (`#1–#32`)**: Displays all 32 curated core sectors (filtering out the 10 overlapping/duplicate codes from `daily-sector-flow-video`) in one vertical frosted-glass ranking column (`x = 56..930`, `y = 344..1494`).
+- **Douyin & Multi-Phone Safe Zone**:
+  - Top `150px` clear for Douyin navigation/search bar
+  - Right `150px` (`x = 930..1080`) clear for like/comment/bookmark/share buttons
+  - Bottom `380px` (`y = 1540..1920`) clear for author/caption overlay (all 32 bars and the intraday progress bar sit above `y = 1538`)
+  - Left `56px` breathing margin protects sector rank pills and names even on tall `19.5:9` / `20:9` phone screens
+- **Zero-Blank Opening (`frame = 0`)**: Starts immediately with the complete header, `09:30` auction state, live three-market turnover, and all 32 opening bars visibly populated.
 - **Signed Inflow / Outflow Styling & Sublinear Bar Scaling**:
   - **Net Inflow (`+`)**: Solid flat frosted-glass gradient bar in each sector's high-contrast hue with crimson tabular numerals.
   - **Net Outflow (`−`)**: Translucent bar overlaid with subtle diagonal frosted stripes and an emerald-green left accent border with emerald tabular numerals.
-  - **Sublinear Scale (`^0.65`)**: Keeps smaller-flow mid-table sectors cleanly readable alongside `#1` (`+90.37亿`) while both columns share a unified global reference scale.
+  - **Sublinear Scale (`^0.65`)**: Keeps smaller-flow sectors cleanly readable alongside `#1` (`+90.37亿`) on mobile screens.
 - **52-Second Pacing Aligned with `daily-sector-flow-video`**:
   - `0.0s–1.0s`: `09:30` opening call-auction hold
   - `1.0s–3.0s`: `09:30 → 09:31` first-minute inflow emergence transition
   - `3.0s–25.0s`: Morning session (`09:31–11:30`, 120 minutes over 22s)
   - `25.0s–27.0s`: Midday lunch break (`11:30`, 2s hold)
   - `27.0s–49.0s`: Afternoon session (`13:01–15:00`, 120 minutes over 22s)
-  - `49.0s–52.0s`: `15:00` closing freeze & summary callout banner (3s hold)
-- **Light Frosted-Glass Theme**: Matches `daily-sector-flow-video` (`#f4f8ff → #ffffff → #effcf8`) with ambient radial glows, diagonal white light beam, 48 floating luminous particles, `.frost` glass containers, and `Nunito` tabular numerals.
+  - `49.0s–52.0s`: `15:00` closing freeze & highlight footer (3s hold)
 
 ## Data Scope
 
@@ -36,19 +40,18 @@ npm run dev
 
 ## Render Commands
 
-Render the full `1920×1080` 60fps 52s MP4 video (`3120` frames):
+Render the full `1080×1920` (9:16) 60fps 52s MP4 video (`3120` frames):
 
 ```bash
 npm run build
 ```
 
-Render individual keyframe stills for inspection:
+Render individual keyframe stills and Douyin safe-area check:
 
 ```bash
 npm run still:frame0
-npm run still:open
 npm run still:morning
 npm run still:lunch
-npm run still:overtake
 npm run still:finale
+npm run still:safearea
 ```

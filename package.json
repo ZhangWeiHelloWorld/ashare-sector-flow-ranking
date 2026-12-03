@@ -1,7 +1,7 @@
 {
   "name": "ashare-sector-flow-ranking",
   "version": "1.0.0",
-  "description": "Remotion ranking bar-chart race animation for 2026-12-02 A-share 32 core sectors net capital flow in light frosted-glass flat style.",
+  "description": "Remotion 9:16 portrait Douyin-safe ranking bar-chart race animation for 2026-12-02 A-share 32 core sectors net capital flow.",
   "private": true,
   "scripts": {
     "dev": "remotion studio",
@@ -12,6 +12,7 @@
     "still:lunch": "remotion still src/index.ts SectorFlowRanking out/frame-lunch.png --frame=1560",
     "still:overtake": "remotion still src/index.ts SectorFlowRanking out/frame-overtake.png --frame=2220",
     "still:finale": "remotion still src/index.ts SectorFlowRanking out/frame-finale.png --frame=3060",
+    "still:safearea": "remotion still src/index.ts SectorFlowRanking out/frame-safearea.png --frame=3060 --props='{\"showSafeArea\":true}'",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

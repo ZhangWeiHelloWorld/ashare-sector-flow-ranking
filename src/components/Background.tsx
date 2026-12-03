@@ -4,9 +4,9 @@ import {AbsoluteFill} from 'remotion';
 const pos: React.CSSProperties = {position: 'absolute'};
 
 /**
- * Light frosted-glass luminous water background matching daily-sector-flow-video:
- * linear-gradient(155deg, #f4f8ff -> #ffffff -> #effcf8), soft sky-blue & mint glows,
- * gentle diagonal light beam, and 48 deterministic floating particles.
+ * 1080x1920 light frosted-glass luminous water background matching daily-sector-flow-video:
+ * linear-gradient(155deg, #f4f8ff -> #ffffff -> #effcf8), ambient radial glows,
+ * gentle diagonal white light beam, and 48 deterministic floating particles.
  */
 export const Background: React.FC<{t: number}> = ({t}) => {
   return (
@@ -20,61 +20,61 @@ export const Background: React.FC<{t: number}> = ({t}) => {
       <div
         style={{
           ...pos,
-          left: 1080 + Math.sin(t / 3.5) * 55,
-          top: -180,
-          width: 1050,
-          height: 820,
+          left: 470 + Math.sin(t / 4) * 40,
+          top: 60,
+          width: 920,
+          height: 1050,
           borderRadius: '50%',
           background: 'radial-gradient(ellipse, #b8d7ff55, transparent 70%)',
-          filter: 'blur(48px)',
+          filter: 'blur(45px)',
         }}
       />
       {/* Ambient ice-blue glow (mid left) */}
       <div
         style={{
           ...pos,
-          left: -260,
-          top: 180 + Math.cos(t / 4) * 55,
-          width: 960,
-          height: 820,
+          left: -400,
+          top: 480 + Math.cos(t / 4) * 65,
+          width: 1000,
+          height: 980,
           borderRadius: '50%',
-          background: 'radial-gradient(ellipse, #dbeafe50, transparent 70%)',
-          filter: 'blur(52px)',
+          background: 'radial-gradient(ellipse, #dbeafe45, transparent 70%)',
+          filter: 'blur(50px)',
         }}
       />
-      {/* Ambient mint-water glow (bottom center-right) */}
+      {/* Ambient mint-water glow (bottom) */}
       <div
         style={{
           ...pos,
-          left: 620 + Math.sin(t / 5) * 45,
-          top: 520,
-          width: 1120,
-          height: 760,
+          left: 160,
+          top: 1120,
+          width: 1050,
+          height: 1020,
           borderRadius: '50%',
-          background: 'radial-gradient(ellipse, #a7f3d042, transparent 70%)',
-          filter: 'blur(56px)',
+          background: 'radial-gradient(ellipse, #a7f3d040, transparent 70%)',
+          filter: 'blur(55px)',
         }}
       />
 
       {/* Soft diagonal translucent light beam */}
-      <svg width={1920} height={1080} style={pos}>
+      <svg width={1080} height={1920} style={pos}>
         <defs>
           <linearGradient id="ranking-beam" x1="0" y1="0" x2="1" y2="1">
-            <stop stopColor="#ffffff" stopOpacity="0.72" />
+            <stop stopColor="#ffffff" stopOpacity="0.68" />
             <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
           </linearGradient>
         </defs>
         <path
-          d={`M${280 + Math.sin(t / 5.5) * 110},0 L1180,0 L760,1080 L-160,1080 Z`}
+          d={`M${140 + Math.sin(t / 6) * 90},0 L800,0 L460,1920 L-400,1920 Z`}
           fill="url(#ranking-beam)"
         />
       </svg>
 
       {/* 48 deterministic floating luminous particles */}
       {Array.from({length: 48}, (_, i) => {
-        const x = (i * 217.31 + Math.sin(t * 0.45 + i) * 32 + 1920) % 1920;
-        const y = ((i * 157.89 - t * (14 + (i % 7) * 3) + 1400) % 1220) - 70;
-        const r = 2.2 + (i % 4) * 0.9;
+        const x = (i * 173.21 + Math.sin(t * 0.3 + i) * 28 + 1080) % 1080;
+        const y = ((i * 261.37 - t * (5 + (i % 6)) + 2400) % 2100) - 100;
+        const r = 2 + (i % 4);
         const isWhite = i % 3 !== 0;
         return (
           <div
@@ -86,9 +86,9 @@ export const Background: React.FC<{t: number}> = ({t}) => {
               width: r * 2,
               height: r * 2,
               borderRadius: '50%',
-              background: isWhite ? '#ffffff' : '#93c5fd',
-              opacity: 0.26 + 0.38 * ((1 + Math.sin(t * 1.8 + i)) / 2),
-              boxShadow: isWhite ? '0 0 14px 4px rgba(255,255,255,0.85)' : 'none',
+              background: isWhite ? '#ffffff' : '#b6d7fc',
+              opacity: 0.24 + 0.36 * ((1 + Math.sin(t * 1.5 + i)) / 2),
+              boxShadow: isWhite ? '0 0 14px 4px rgba(255,255,255,0.75)' : 'none',
             }}
           />
         );
