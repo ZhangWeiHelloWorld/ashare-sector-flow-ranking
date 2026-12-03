@@ -8,6 +8,8 @@ import {
 } from 'remotion';
 import {Background} from './components/Background';
 import {
+  BarFrameState,
+  COL_ROWS,
   dataset,
   MARKET_CLOSE,
   SessionTone,
@@ -32,16 +34,6 @@ function formatTurnover(yi: number): string {
   });
 }
 
-function getNiceStep(maxVal: number): number {
-  const rough = maxVal / 4;
-  if (rough <= 2) return 2;
-  if (rough <= 5) return 5;
-  if (rough <= 10) return 10;
-  if (rough <= 15) return 15;
-  if (rough <= 20) return 20;
-  return 25;
-}
-
 function sessionPillStyle(tone: SessionTone): {bg: string; color: string} {
   if (tone === 'close') {
     return {bg: 'rgba(225, 29, 72, 0.12)', color: C.red};
@@ -52,6 +44,234 @@ function sessionPillStyle(tone: SessionTone): {bg: string; color: string} {
   return {bg: 'rgba(70, 105, 183, 0.12)', color: C.blue};
 }
 
+interface PositionedBar {
+  bar: BarFrameState;
+  y: number;
+  opacity: number;
+}
+
+const ROW_TOP = 5;
+const ROW_PITCH = 43;
+const ROW_HEIGHT = 36;
+const BAR_HEIGHT = 28;
+const MAX_BAR_WIDTH = 564;
+
+function getColumnBars(
+  bars: BarFrameState[],
+  colIndex: 0 | 1,
+): PositionedBar[] {
+  const result: PositionedBar[] = [];
+
+  for (const bar of bars) {
+    const sr = bar.smoothRank;
+    if (colIndex === 0) {
+      if (sr <= COL_ROWS - 1) {
+        result.push({
+          bar,
+          y: ROW_TOP + sr * ROW_PITCH,
+          opacity: 1,
+        });
+      } else if (sr < COL_ROWS) {
+        const u = sr - (COL_ROWS - 1);
+        if (u < 0.5) {
+          result.push({
+            bar,
+            y: ROW_TOP + (COL_ROWS - 1 + u * 0.6) * ROW_PITCH,
+            opacity: Math.max(0, 1 - u * 2),
+          });
+        }
+      }
+    } else {
+      if (sr >= COL_ROWS) {
+        result.push({
+          bar,
+          y: ROW_TOP + (sr - COL_ROWS) * ROW_PITCH,
+          opacity: 1,
+        });
+      } else if (sr > COL_ROWS - 1) {
+        const u = sr - (COL_ROWS - 1);
+        if (u >= 0.5) {
+          result.push({
+            bar,
+            y: ROW_TOP + (-(1 - u) * 0.6) * ROW_PITCH,
+            opacity: Math.max(0, (u - 0.5) * 2),
+          });
+        }
+      }
+    }
+  }
+
+  return result;
+}
+
+const SectorRow: React.FC<{
+  item: PositionedBar;
+  maxAbsScaleYi: number;
+  isAuction: boolean;
+}> = ({item, maxAbsScaleYi, isAuction}) => {
+  const {bar, y, opacity} = item;
+  const norm = Math.pow(Math.min(1, bar.smoothAbsYi / maxAbsScaleYi), 0.65);
+  const barWidth = Math.max(14, norm * MAX_BAR_WIDTH);
+  const isTop3 = bar.rank < 3;
+
+  const rankBadgeBg =
+    bar.rank === 0
+      ? 'rgba(225, 29, 72, 0.14)'
+      : isTop3
+        ? 'rgba(70, 105, 183, 0.14)'
+        : 'rgba(96, 114, 140, 0.1)';
+  const rankBadgeColor =
+    bar.rank === 0 ? C.red : isTop3 ? C.blue : C.muted;
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        top: y,
+        height: ROW_HEIGHT,
+        padding: '0 4px',
+        borderRadius: 10,
+        background: 'rgba(251, 253, 255, 0.99)',
+        display: 'flex',
+        alignItems: 'center',
+        opacity,
+        zIndex: 40 - Math.min(39, bar.rank),
+        willChange: 'transform, opacity',
+      }}
+    >
+      {/* Rank Pill (#1 .. #32) */}
+      <div
+        className="numeral"
+        style={{
+          width: 38,
+          height: 24,
+          borderRadius: 999,
+          background: rankBadgeBg,
+          color: rankBadgeColor,
+          fontSize: 12.5,
+          fontWeight: 800,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          flexShrink: 0,
+          marginRight: 6,
+        }}
+      >
+        #{bar.rank + 1}
+      </div>
+
+      {/* Colored Indicator Dot */}
+      <span
+        style={{
+          width: 9,
+          height: 9,
+          borderRadius: '50%',
+          background: bar.color,
+          boxShadow: `0 0 8px ${bar.color}66`,
+          flexShrink: 0,
+          marginRight: 6,
+        }}
+      />
+
+      {/* Sector Name */}
+      <div
+        style={{
+          width: 112,
+          paddingRight: 10,
+          fontSize: 18.5,
+          fontWeight: 700,
+          color: C.ink,
+          textAlign: 'right',
+          whiteSpace: 'nowrap',
+          flexShrink: 0,
+          lineHeight: 1.1,
+        }}
+      >
+        {bar.name}
+      </div>
+
+      {/* Horizontal Bar (Solid for Net Inflow, Green-Accent Striped for Net Outflow) */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          flex: 1,
+        }}
+      >
+        {bar.isPositive ? (
+          <div
+            style={{
+              width: barWidth,
+              height: BAR_HEIGHT,
+              borderRadius: 10,
+              background: `linear-gradient(90deg, ${bar.color}d8 0%, ${bar.color}f5 100%)`,
+              border: '1.3px solid rgba(255, 255, 255, 0.85)',
+              boxShadow: `0 4px 12px ${bar.color}26, inset 0 1px 0 rgba(255, 255, 255, 0.55)`,
+            }}
+          />
+        ) : (
+          <div
+            style={{
+              width: barWidth,
+              height: BAR_HEIGHT,
+              borderRadius: 10,
+              backgroundColor: `${bar.color}b8`,
+              backgroundImage:
+                'repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.28) 0px, rgba(255, 255, 255, 0.28) 5px, transparent 5px, transparent 10px)',
+              border: '1.3px solid rgba(16, 185, 129, 0.55)',
+              borderLeft: '4px solid #10b981',
+              boxShadow: '0 4px 10px rgba(16, 185, 129, 0.14)',
+            }}
+          />
+        )}
+
+        {/* Signed Value Label */}
+        {isAuction ? (
+          <div
+            style={{
+              marginLeft: 10,
+              fontSize: 14,
+              fontWeight: 700,
+              color: C.muted,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            集合竞价
+          </div>
+        ) : (
+          <div
+            className="numeral"
+            style={{
+              marginLeft: 10,
+              fontSize: 17,
+              fontWeight: 800,
+              color: bar.isPositive ? C.red : C.green,
+              whiteSpace: 'nowrap',
+              letterSpacing: -0.2,
+            }}
+          >
+            {bar.isPositive
+              ? `+${bar.valueYi.toFixed(2)}`
+              : `−${Math.abs(bar.valueYi).toFixed(2)}`}
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: C.muted,
+                marginLeft: 2,
+              }}
+            >
+              亿
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 export const SectorFlowRanking: React.FC = () => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
@@ -59,6 +279,9 @@ export const SectorFlowRanking: React.FC = () => {
 
   const snap = TIMELINE[Math.min(TIMELINE.length - 1, frame)];
   const pillColors = sessionPillStyle(snap.sessionTone);
+
+  const leftBars = getColumnBars(snap.bars, 0);
+  const rightBars = getColumnBars(snap.bars, 1);
 
   // Closing summary banner appears cleanly at 15:00 close (48.8s .. 52.0s)
   const finaleStartFrame = Math.round((MARKET_CLOSE - 0.2) * fps);
@@ -68,58 +291,42 @@ export const SectorFlowRanking: React.FC = () => {
     config: {damping: 18, stiffness: 120, mass: 0.9},
   });
   const finaleOpacity = frame >= finaleStartFrame ? finaleSpring : 0;
-  const finaleY = interpolate(finaleOpacity, [0, 1], [32, 0]);
-
-  // Layout constants for the frosted ranking container
-  const LABEL_WIDTH = 248;
-  const MAX_BAR_WIDTH = 1275;
-  const ROW_TOP_OFFSET = 34;
-  const ROW_PITCH = 92;
-  const BAR_HEIGHT = 58;
-  const BARS_AREA_HEIGHT = ROW_TOP_OFFSET + TOP_N * ROW_PITCH - 18;
-
-  // Dynamic x-axis gridlines
-  const stepYi = getNiceStep(snap.maxScaleYi);
-  const ticks: number[] = [];
-  for (let v = stepYi; v < snap.maxScaleYi * 0.98; v += stepYi) {
-    ticks.push(v);
-  }
+  const finaleY = interpolate(finaleOpacity, [0, 1], [28, 0]);
 
   return (
     <AbsoluteFill style={{overflow: 'hidden', color: C.ink}}>
       {/* Luminous light frosted-glass water background (consistent with daily-sector-flow-video) */}
       <Background t={t} />
 
-      {/* ================= HEADER & TELEMETRY (VISIBLE AT FRAME 0) ================= */}
       <AbsoluteFill>
-        {/* Top-Left Metadata & Market Telemetry */}
+        {/* ================= TOP-LEFT HEADER & TELEMETRY (VISIBLE AT FRAME 0) ================= */}
         <div
           style={{
             position: 'absolute',
-            left: 64,
-            top: 30,
+            left: 48,
+            top: 22,
             display: 'flex',
             flexDirection: 'column',
-            gap: 12,
+            gap: 8,
           }}
         >
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: 12,
-              fontSize: 18,
+              gap: 10,
+              fontSize: 17,
               fontWeight: 600,
               color: C.muted,
             }}
           >
             <span style={{color: C.ink, fontWeight: 700}}>
-              板块主力资金净流入 TOP {TOP_N}
+              板块主力资金流向全景排行榜
             </span>
             <span>·</span>
             <span>
-              {dataset.sectors.length}核心板块 ({dataset.industryCount}行业 ·{' '}
-              {dataset.conceptCount}概念)
+              {TOP_N}核心板块 ({dataset.industryCount}行业 · {dataset.conceptCount}
+              概念)
             </span>
             <span>·</span>
             <span>单位：亿元</span>
@@ -134,23 +341,23 @@ export const SectorFlowRanking: React.FC = () => {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: 20,
-              padding: '10px 22px',
-              borderRadius: 16,
+              gap: 16,
+              padding: '7px 18px',
+              borderRadius: 14,
               width: 'fit-content',
             }}
           >
-            <div style={{display: 'flex', alignItems: 'baseline', gap: 10}}>
-              <span style={{fontSize: 16, fontWeight: 600, color: C.muted}}>
+            <div style={{display: 'flex', alignItems: 'baseline', gap: 8}}>
+              <span style={{fontSize: 15, fontWeight: 600, color: C.muted}}>
                 沪深京累计成交额
               </span>
               <span
                 className="numeral"
-                style={{fontSize: 24, fontWeight: 800, color: C.ink}}
+                style={{fontSize: 22, fontWeight: 800, color: C.ink}}
               >
                 {formatTurnover(snap.turnoverYi)}
               </span>
-              <span style={{fontSize: 15, fontWeight: 600, color: C.muted}}>
+              <span style={{fontSize: 14, fontWeight: 600, color: C.muted}}>
                 亿
               </span>
             </div>
@@ -158,7 +365,7 @@ export const SectorFlowRanking: React.FC = () => {
             <div
               style={{
                 width: 1.5,
-                height: 20,
+                height: 18,
                 background: 'rgba(96, 114, 140, 0.22)',
               }}
             />
@@ -167,8 +374,8 @@ export const SectorFlowRanking: React.FC = () => {
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 16,
-                fontSize: 16,
+                gap: 14,
+                fontSize: 15,
                 fontWeight: 700,
               }}
             >
@@ -182,8 +389,8 @@ export const SectorFlowRanking: React.FC = () => {
               >
                 <span
                   style={{
-                    width: 9,
-                    height: 9,
+                    width: 8,
+                    height: 8,
                     borderRadius: '50%',
                     background: '#e11d48',
                   }}
@@ -200,8 +407,8 @@ export const SectorFlowRanking: React.FC = () => {
               >
                 <span
                   style={{
-                    width: 9,
-                    height: 9,
+                    width: 8,
+                    height: 8,
                     borderRadius: '50%',
                     background: '#10b981',
                   }}
@@ -209,15 +416,60 @@ export const SectorFlowRanking: React.FC = () => {
                 净流出 <span className="numeral">{snap.outflowCount}</span>
               </span>
             </div>
+
+            <div
+              style={{
+                width: 1.5,
+                height: 18,
+                background: 'rgba(96, 114, 140, 0.22)',
+              }}
+            />
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                fontSize: 13.5,
+                fontWeight: 700,
+                color: C.muted,
+              }}
+            >
+              <span style={{display: 'inline-flex', alignItems: 'center', gap: 5}}>
+                <span
+                  style={{
+                    width: 18,
+                    height: 11,
+                    borderRadius: 4,
+                    background: '#e11d48',
+                  }}
+                />
+                实心柱 净流入
+              </span>
+              <span style={{display: 'inline-flex', alignItems: 'center', gap: 5}}>
+                <span
+                  style={{
+                    width: 18,
+                    height: 11,
+                    borderRadius: 4,
+                    backgroundColor: '#4f46e5b8',
+                    backgroundImage:
+                      'repeating-linear-gradient(-45deg, rgba(255,255,255,0.38) 0px, rgba(255,255,255,0.38) 3px, transparent 3px, transparent 6px)',
+                    borderLeft: '3px solid #10b981',
+                  }}
+                />
+                绿边斜纹 净流出
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Top-Right Giant Trading Clock */}
+        {/* ================= TOP-RIGHT GIANT TRADING CLOCK ================= */}
         <div
           style={{
             position: 'absolute',
-            right: 64,
-            top: 18,
+            right: 48,
+            top: 14,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'flex-end',
@@ -226,7 +478,7 @@ export const SectorFlowRanking: React.FC = () => {
           <div
             className="numeral"
             style={{
-              fontSize: 92,
+              fontSize: 78,
               fontWeight: 800,
               lineHeight: 0.94,
               letterSpacing: -2,
@@ -238,7 +490,7 @@ export const SectorFlowRanking: React.FC = () => {
           </div>
           <div
             style={{
-              marginTop: 8,
+              marginTop: 6,
               display: 'flex',
               alignItems: 'center',
               gap: 10,
@@ -246,9 +498,9 @@ export const SectorFlowRanking: React.FC = () => {
           >
             <span
               style={{
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: 700,
-                padding: '3px 12px',
+                padding: '3px 11px',
                 borderRadius: 999,
                 background: pillColors.bg,
                 color: pillColors.color,
@@ -259,9 +511,9 @@ export const SectorFlowRanking: React.FC = () => {
             <span
               className="numeral"
               style={{
-                fontSize: 14,
+                fontSize: 13.5,
                 fontWeight: 700,
-                letterSpacing: 3.5,
+                letterSpacing: 3.2,
                 color: C.muted,
               }}
             >
@@ -270,327 +522,140 @@ export const SectorFlowRanking: React.FC = () => {
           </div>
         </div>
 
-        {/* Main Frosted-Glass Ranking Board Container */}
+        {/* ================= DUAL-COLUMN 32-SECTOR FROSTED BOARD ================= */}
         <div
-          className="frost"
           style={{
             position: 'absolute',
-            left: 64,
-            right: 64,
-            top: 152,
-            height: 774,
-            borderRadius: 28,
-            padding: '20px 36px',
-            overflow: 'hidden',
+            left: 48,
+            right: 48,
+            top: 130,
+            height: 782,
+            display: 'flex',
+            gap: 20,
           }}
         >
-          {/* Dynamic Vertical Gridlines & Scale Ticks */}
-          <div
-            style={{
-              position: 'absolute',
-              left: 36 + LABEL_WIDTH,
-              top: 18,
-              height: BARS_AREA_HEIGHT,
-              width: MAX_BAR_WIDTH,
-              pointerEvents: 'none',
-            }}
-          >
-            {/* Zero Axis Line */}
+          {[
+            {title: '排名 #1 — #16', items: leftBars},
+            {title: '排名 #17 — #32', items: rightBars},
+          ].map((col, idx) => (
             <div
+              key={idx}
+              className="frost"
               style={{
-                position: 'absolute',
-                left: 0,
-                top: 22,
-                bottom: 0,
-                width: 1.5,
-                background: 'rgba(70, 105, 183, 0.18)',
-              }}
-            />
-            <div
-              className="numeral"
-              style={{
-                position: 'absolute',
-                left: -6,
-                top: 0,
-                fontSize: 13,
-                fontWeight: 700,
-                color: 'rgba(96, 114, 140, 0.65)',
+                width: 902,
+                height: 782,
+                borderRadius: 24,
+                padding: '14px 20px',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
               }}
             >
-              0
-            </div>
+              {/* Column Sub-Header */}
+              <div
+                style={{
+                  height: 24,
+                  marginBottom: 8,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  className="numeral"
+                  style={{fontSize: 14, fontWeight: 800, color: C.ink}}
+                >
+                  {col.title}
+                </span>
+                <span
+                  className="numeral"
+                  style={{fontSize: 12.5, fontWeight: 700, color: C.muted}}
+                >
+                  按绝对净额幂次比例显示 · 最大参考值 ±
+                  {Math.round(snap.maxAbsScaleYi)}亿
+                </span>
+              </div>
 
-            {ticks.map((tickVal) => {
-              const xPos = (tickVal / snap.maxScaleYi) * MAX_BAR_WIDTH;
-              return (
-                <React.Fragment key={tickVal}>
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: xPos,
-                      top: 22,
-                      bottom: 0,
-                      width: 1,
-                      borderLeft: '1.5px dashed rgba(70, 105, 183, 0.12)',
-                    }}
+              {/* Bars Viewport (16 rows per column) */}
+              <div
+                style={{
+                  position: 'relative',
+                  width: '100%',
+                  height: 716,
+                  overflow: 'hidden',
+                }}
+              >
+                {col.items.map((item) => (
+                  <SectorRow
+                    key={item.bar.code}
+                    item={item}
+                    maxAbsScaleYi={snap.maxAbsScaleYi}
+                    isAuction={snap.isAuction}
                   />
-                  <div
-                    className="numeral"
-                    style={{
-                      position: 'absolute',
-                      left: xPos,
-                      top: 0,
-                      transform: 'translateX(-50%)',
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: 'rgba(96, 114, 140, 0.65)',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    +{tickVal}亿
-                  </div>
-                </React.Fragment>
-              );
-            })}
-          </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
 
-          {/* Animated Ranking Bars */}
+        {/* ================= INTRADAY TRADING TIMELINE PROGRESS BAR ================= */}
+        <div
+          style={{
+            position: 'absolute',
+            left: 48,
+            right: 48,
+            top: 922,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+          }}
+        >
           <div
             style={{
               position: 'relative',
               width: '100%',
-              height: BARS_AREA_HEIGHT,
+              height: 6,
+              borderRadius: 999,
+              background: 'rgba(70, 105, 183, 0.14)',
               overflow: 'hidden',
             }}
           >
-            {snap.bars.map((bar) => {
-              const y = ROW_TOP_OFFSET + bar.smoothRank * ROW_PITCH;
-              const widthRatio = Math.max(
-                0.02,
-                Math.min(1, bar.smoothValueYi / snap.maxScaleYi),
-              );
-              const barWidth = Math.max(18, widthRatio * MAX_BAR_WIDTH);
-              const isLeader = bar.rank === 0;
-              const kindLabel = bar.kind === 'industry' ? '行业' : '概念';
-
-              return (
-                <div
-                  key={bar.code}
-                  style={{
-                    position: 'absolute',
-                    left: 0,
-                    right: 0,
-                    top: y,
-                    height: BAR_HEIGHT,
-                    display: 'flex',
-                    alignItems: 'center',
-                    opacity: bar.opacity,
-                    zIndex: 50 - Math.min(49, bar.rank),
-                    willChange: 'transform, opacity',
-                  }}
-                >
-                  {/* Left Column: Sector Name + Code/Kind */}
-                  <div
-                    style={{
-                      width: LABEL_WIDTH,
-                      paddingRight: 22,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'flex-end',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                      }}
-                    >
-                      <span
-                        style={{
-                          width: 11,
-                          height: 11,
-                          borderRadius: '50%',
-                          background: bar.color,
-                          boxShadow: `0 0 10px ${bar.color}66`,
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span
-                        style={{
-                          fontSize: 27,
-                          fontWeight: 700,
-                          color: C.ink,
-                          lineHeight: 1.15,
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {bar.name}
-                      </span>
-                    </div>
-                    <div
-                      className="numeral"
-                      style={{
-                        marginTop: 3,
-                        fontSize: 13.5,
-                        fontWeight: 700,
-                        color: C.muted,
-                        letterSpacing: 0.4,
-                      }}
-                    >
-                      {bar.code} · {kindLabel}
-                    </div>
-                  </div>
-
-                  {/* Right Column: Flat Frosted-Glass Horizontal Bar + Value */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      flex: 1,
-                    }}
-                  >
-                    <div
-                      style={{
-                        width: barWidth,
-                        height: BAR_HEIGHT,
-                        borderRadius: 14,
-                        background: `linear-gradient(90deg, ${bar.color}db 0%, ${bar.color}f5 100%)`,
-                        border: '1.6px solid rgba(255, 255, 255, 0.85)',
-                        boxShadow: isLeader
-                          ? `0 10px 26px ${bar.color}38, inset 0 1px 0 rgba(255, 255, 255, 0.65)`
-                          : `0 6px 18px ${bar.color}26, inset 0 1px 0 rgba(255, 255, 255, 0.52)`,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '0 14px',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      {barWidth > 68 && (
-                        <span
-                          className="numeral"
-                          style={{
-                            fontSize: 16,
-                            fontWeight: 800,
-                            color: '#ffffff',
-                            background: 'rgba(15, 23, 42, 0.24)',
-                            textShadow: '0 1px 2px rgba(0, 0, 0, 0.28)',
-                            padding: '3px 10px',
-                            borderRadius: 999,
-                            letterSpacing: 0.5,
-                          }}
-                        >
-                          #{bar.rank + 1}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Dynamic Capital Flow Value */}
-                    {snap.isAuction ? (
-                      <div
-                        style={{
-                          marginLeft: 16,
-                          fontSize: 18,
-                          fontWeight: 700,
-                          color: C.muted,
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        集合竞价
-                      </div>
-                    ) : (
-                      <div
-                        className="numeral"
-                        style={{
-                          marginLeft: 16,
-                          fontSize: isLeader ? 29 : 25,
-                          fontWeight: 800,
-                          color: isLeader ? C.red : C.ink,
-                          whiteSpace: 'nowrap',
-                          letterSpacing: -0.3,
-                        }}
-                      >
-                        +{bar.valueYi.toFixed(2)}
-                        <span
-                          style={{
-                            fontSize: 16,
-                            fontWeight: 700,
-                            color: C.muted,
-                            marginLeft: 3,
-                          }}
-                        >
-                          亿
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+            <div
+              style={{
+                width: `${Math.max(0, Math.min(100, snap.progress * 100))}%`,
+                height: '100%',
+                borderRadius: 999,
+                background:
+                  snap.sessionTone === 'close'
+                    ? 'linear-gradient(90deg, #4669b7 0%, #e11d48 100%)'
+                    : 'linear-gradient(90deg, #38bdf8 0%, #4669b7 100%)',
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                left: '50%',
+                top: 0,
+                bottom: 0,
+                width: 2,
+                background: 'rgba(255, 255, 255, 0.9)',
+              }}
+            />
           </div>
-
-          {/* Sleek Intraday Trading Timeline Progress Bar */}
           <div
+            className="numeral"
             style={{
-              position: 'absolute',
-              left: 36 + LABEL_WIDTH,
-              right: 36,
-              bottom: 16,
               display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
+              justifyContent: 'space-between',
+              fontSize: 12,
+              fontWeight: 700,
+              color: C.muted,
             }}
           >
-            <div
-              style={{
-                position: 'relative',
-                width: '100%',
-                height: 6,
-                borderRadius: 999,
-                background: 'rgba(70, 105, 183, 0.12)',
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${Math.max(0, Math.min(100, snap.progress * 100))}%`,
-                  height: '100%',
-                  borderRadius: 999,
-                  background:
-                    snap.sessionTone === 'close'
-                      ? 'linear-gradient(90deg, #4669b7 0%, #e11d48 100%)'
-                      : 'linear-gradient(90deg, #38bdf8 0%, #4669b7 100%)',
-                }}
-              />
-              {/* Midday 11:30 / 13:00 tick marker */}
-              <div
-                style={{
-                  position: 'absolute',
-                  left: '50%',
-                  top: 0,
-                  bottom: 0,
-                  width: 2,
-                  background: 'rgba(255, 255, 255, 0.9)',
-                }}
-              />
-            </div>
-            <div
-              className="numeral"
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                fontSize: 12,
-                fontWeight: 700,
-                color: C.muted,
-              }}
-            >
-              <span>09:30</span>
-              <span>11:30 / 13:00</span>
-              <span>15:00</span>
-            </div>
+            <span>09:30</span>
+            <span>11:30 / 13:00</span>
+            <span>15:00</span>
           </div>
         </div>
 
@@ -600,22 +665,21 @@ export const SectorFlowRanking: React.FC = () => {
             className="frost"
             style={{
               position: 'absolute',
-              left: 64,
-              right: 64,
-              bottom: 24,
-              height: 102,
-              borderRadius: 22,
-              padding: '18px 28px 18px 32px',
+              left: 48,
+              right: 48,
+              bottom: 18,
+              height: 92,
+              borderRadius: 20,
+              padding: '14px 26px 14px 30px',
               display: 'flex',
               flexDirection: 'column',
               justifyContent: 'center',
-              gap: 6,
+              gap: 5,
               opacity: finaleOpacity,
               transform: `translateY(${finaleY}px)`,
               overflow: 'hidden',
             }}
           >
-            {/* Left Accent Stripe */}
             <div
               style={{
                 position: 'absolute',
@@ -628,12 +692,12 @@ export const SectorFlowRanking: React.FC = () => {
             />
             <div
               style={{
-                fontSize: 24,
+                fontSize: 22,
                 fontWeight: 800,
                 color: C.ink,
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
+                gap: 8,
               }}
             >
               <span style={{color: C.red}}>华为概念</span>
@@ -645,11 +709,11 @@ export const SectorFlowRanking: React.FC = () => {
               <span className="numeral" style={{color: C.red}}>
                 +90.37亿
               </span>
-              <span>登顶全天榜首</span>
+              <span>登顶 32 板块榜首</span>
             </div>
             <div
               style={{
-                fontSize: 16,
+                fontSize: 15,
                 fontWeight: 600,
                 color: C.muted,
               }}
@@ -658,8 +722,8 @@ export const SectorFlowRanking: React.FC = () => {
               <span className="numeral" style={{color: C.ink, fontWeight: 700}}>
                 18,350.11 亿元
               </span>{' '}
-              · 数据中心 (+64.13亿)、人工智能 (+54.51亿) 紧随其后 · 32核心板块 20净流入
-              12净流出 · 数据来源：{dataset.source}
+              · 32核心板块 20净流入 / 12净流出 · 净流出居前：新能源车 (-25.58亿)、锂电池概念
+              (-19.52亿) · 数据来源：{dataset.source}
             </div>
           </div>
         )}

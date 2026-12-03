@@ -30,7 +30,8 @@ export const dataset = rawData as FlowDataset;
 export const FPS = 60;
 export const SECONDS = 52;
 export const TOTAL_FRAMES = FPS * SECONDS; // 3120 frames
-export const TOP_N = 7;
+export const TOP_N = 32;
+export const COL_ROWS = 16;
 
 export const OPENING_HOLD = 1.0; // 0.0s - 1.0s: 09:30 集合竞价开盘
 export const OPENING_END = 3.0; // 1.0s - 3.0s: 09:30 -> 09:31 首分钟资金涌入平滑过渡
@@ -55,11 +56,12 @@ export interface BarFrameState {
   name: string;
   kind: string;
   color: string;
-  valueYi: number; // actual interpolated value in 亿元
-  smoothValueYi: number; // smoothed value for bar width
-  rank: number; // integer 0-based rank at this frame
-  smoothRank: number; // smoothly interpolated Y slot
-  opacity: number; // smoothly faded in/out for Top N membership
+  valueYi: number; // signed actual interpolated value in 亿元
+  smoothAbsYi: number; // smoothed |valueYi| for bar width
+  isPositive: boolean;
+  rank: number; // integer 0..31 rank at this frame
+  smoothRank: number; // smoothly interpolated continuous rank 0..31
+  opacity: number;
 }
 
 export interface FrameSnapshot {
@@ -72,7 +74,7 @@ export interface FrameSnapshot {
   turnoverYi: number;
   inflowCount: number;
   outflowCount: number;
-  maxScaleYi: number;
+  maxAbsScaleYi: number;
   bars: BarFrameState[];
 }
 
@@ -156,32 +158,28 @@ export function marketAt(t: number): MarketMoment {
 }
 
 function buildTimeline(): FrameSnapshot[] {
-  const sectors = dataset.sectors;
+  const sectors = dataset.sectors.slice(0, TOP_N);
   const totalMinutes = dataset.times.length; // 240 (09:31..15:00)
 
   const smoothRankMap = new Map<string, number>();
-  const smoothValMap = new Map<string, number>();
-  const smoothOpacityMap = new Map<string, number>();
+  const smoothAbsMap = new Map<string, number>();
 
-  // Initialize from minute 0 so frame 0 has all Top 7 bars visibly populated
+  // Initialize from minute 0 so frame 0 renders all 32 sectors immediately
   const initSorted = [...sectors].sort((a, b) => b.pointsYi[0] - a.pointsYi[0]);
   initSorted.forEach((s, idx) => {
-    const isTop = idx < TOP_N && s.pointsYi[0] > 0;
-    smoothRankMap.set(s.code, isTop ? idx : TOP_N + 1.25);
-    smoothValMap.set(s.code, Math.max(0, s.pointsYi[0]) * 0.28);
-    smoothOpacityMap.set(s.code, isTop ? 1 : 0);
+    smoothRankMap.set(s.code, idx);
+    smoothAbsMap.set(s.code, Math.abs(s.pointsYi[0]) * 0.28);
   });
 
-  let smoothMaxScale = Math.max(10, initSorted[0].pointsYi[0] * 1.12);
+  const initMaxAbs = Math.max(...sectors.map((s) => Math.abs(s.pointsYi[0])));
+  let smoothMaxAbsScale = Math.max(8, initMaxAbs * 1.06);
 
   const scaleAlphaLive = 1 - Math.exp(-6 / FPS);
   const scaleAlphaClose = 1 - Math.exp(-16 / FPS);
-  const rankAlphaLive = 1 - Math.exp(-8 / FPS);
-  const rankAlphaClose = 1 - Math.exp(-18 / FPS);
+  const rankAlphaLive = 1 - Math.exp(-16 / FPS);
+  const rankAlphaClose = 1 - Math.exp(-22 / FPS);
   const valAlphaLive = 1 - Math.exp(-10 / FPS);
   const valAlphaClose = 1 - Math.exp(-18 / FPS);
-  const opAlphaIn = 1 - Math.exp(-9 / FPS);
-  const opAlphaOut = 1 - Math.exp(-16 / FPS);
 
   const snapshots: FrameSnapshot[] = [];
 
@@ -204,6 +202,7 @@ function buildTimeline(): FrameSnapshot[] {
 
     let inflowCount = 0;
     let outflowCount = 0;
+    let frameMaxAbs = 8;
 
     const currentValues = sectors.map((s) => {
       const discreteVal = s.pointsYi[at.minuteIndex];
@@ -212,71 +211,62 @@ function buildTimeline(): FrameSnapshot[] {
 
       if (at.openProgress < 1) {
         const base = s.pointsYi[0];
+        frameMaxAbs = Math.max(frameMaxAbs, Math.abs(base));
         return {
           sector: s,
           sortVal: base,
           displayVal: base * smoothOpen,
-          targetWidthVal: Math.max(0, base) * (0.28 + 0.72 * smoothOpen),
+          targetAbsVal: Math.abs(base) * (0.28 + 0.72 * smoothOpen),
+          isPositive: base >= 0,
         };
       }
 
       const v0 = s.pointsYi[m0];
       const v1 = s.pointsYi[m1];
       const val = isClosing ? s.closeYi : v0 + (v1 - v0) * frac;
+      frameMaxAbs = Math.max(frameMaxAbs, Math.abs(val));
       return {
         sector: s,
         sortVal: val,
         displayVal: val,
-        targetWidthVal: Math.max(0, val),
+        targetAbsVal: Math.abs(val),
+        isPositive: val >= 0,
       };
     });
 
+    // Sort all 32 sectors descending by signed net flow
     currentValues.sort((a, b) => b.sortVal - a.sortVal);
 
-    const leaderTargetWidth = Math.max(8, currentValues[0].sortVal);
-    const targetMaxScale = leaderTargetWidth * 1.08;
+    const targetMaxAbsScale = frameMaxAbs * 1.06;
     const scaleAlpha = isClosing ? scaleAlphaClose : scaleAlphaLive;
-    smoothMaxScale += (targetMaxScale - smoothMaxScale) * scaleAlpha;
+    smoothMaxAbsScale += (targetMaxAbsScale - smoothMaxAbsScale) * scaleAlpha;
 
     const rankAlpha = isClosing ? rankAlphaClose : rankAlphaLive;
     const valAlpha = isClosing ? valAlphaClose : valAlphaLive;
 
-    const bars: BarFrameState[] = [];
-
-    currentValues.forEach((item, rankIdx) => {
+    const bars: BarFrameState[] = currentValues.map((item, rankIdx) => {
       const code = item.sector.code;
-      const isVisible = rankIdx < TOP_N && item.sortVal > 0;
-      const targetRank = isVisible ? rankIdx : TOP_N + 1.25;
-      const targetOpacity = isVisible ? 1 : 0;
+      const prevRank = smoothRankMap.get(code) ?? rankIdx;
+      const prevAbs = smoothAbsMap.get(code) ?? item.targetAbsVal;
 
-      const prevRank = smoothRankMap.get(code) ?? TOP_N + 1.25;
-      const prevVal = smoothValMap.get(code) ?? item.targetWidthVal;
-      const prevOp = smoothOpacityMap.get(code) ?? 0;
-
-      // Newly entering bars glide in from just below slot 7
-      const startRank = prevOp < 0.02 && isVisible ? TOP_N + 0.45 : prevRank;
-      const nextRank = frame === 0 ? prevRank : startRank + (targetRank - startRank) * rankAlpha;
-      const nextVal = frame === 0 ? prevVal : prevVal + (item.targetWidthVal - prevVal) * valAlpha;
-      const opAlpha = isVisible ? opAlphaIn : opAlphaOut;
-      const nextOp = frame === 0 ? prevOp : prevOp + (targetOpacity - prevOp) * opAlpha;
+      const nextRank = frame === 0 ? prevRank : prevRank + (rankIdx - prevRank) * rankAlpha;
+      const nextAbs = frame === 0 ? prevAbs : prevAbs + (item.targetAbsVal - prevAbs) * valAlpha;
 
       smoothRankMap.set(code, nextRank);
-      smoothValMap.set(code, nextVal);
-      smoothOpacityMap.set(code, nextOp);
+      smoothAbsMap.set(code, nextAbs);
 
-      if (nextOp > 0.03) {
-        bars.push({
-          code,
-          name: item.sector.name,
-          kind: item.sector.kind,
-          color: item.sector.color,
-          valueYi: item.displayVal,
-          smoothValueYi: nextVal,
-          rank: rankIdx,
-          smoothRank: nextRank,
-          opacity: nextOp,
-        });
-      }
+      return {
+        code,
+        name: item.sector.name,
+        kind: item.sector.kind,
+        color: item.sector.color,
+        valueYi: item.displayVal,
+        smoothAbsYi: nextAbs,
+        isPositive: item.isPositive,
+        rank: rankIdx,
+        smoothRank: nextRank,
+        opacity: 1,
+      };
     });
 
     snapshots.push({
@@ -289,7 +279,7 @@ function buildTimeline(): FrameSnapshot[] {
       turnoverYi,
       inflowCount,
       outflowCount,
-      maxScaleYi: smoothMaxScale,
+      maxAbsScaleYi: smoothMaxAbsScale,
       bars,
     });
   }
