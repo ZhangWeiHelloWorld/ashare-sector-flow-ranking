@@ -1,0 +1,50 @@
+@font-face {
+  font-family: 'Nunito';
+  src: url('../public/fonts/Nunito-700.ttf') format('truetype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Nunito';
+  src: url('../public/fonts/Nunito-800.ttf') format('truetype');
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.numeral {
+  font-family: 'Nunito', 'PingFang SC', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.frost {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 0.56));
+  border: 1.8px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 18px 48px rgba(80, 120, 180, 0.08),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(24px) saturate(1.22);
+}
+
+.frost-pill {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.65));
+  border: 1.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    0 8px 24px rgba(80, 120, 180, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(18px) saturate(1.2);
+}

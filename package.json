@@ -1,0 +1,26 @@
+{
+  "name": "ashare-sector-flow-ranking",
+  "version": "1.0.0",
+  "description": "Remotion ranking bar-chart race animation for 2026-12-02 A-share sector capital flow in light frosted-glass flat style.",
+  "private": true,
+  "scripts": {
+    "dev": "remotion studio",
+    "build": "remotion render src/index.ts SectorFlowRanking out/sector-flow-ranking-2026-12-02.mp4",
+    "still:intro": "remotion still src/index.ts SectorFlowRanking out/frame-intro.png --frame=30",
+    "still:morning": "remotion still src/index.ts SectorFlowRanking out/frame-morning.png --frame=115",
+    "still:midday": "remotion still src/index.ts SectorFlowRanking out/frame-midday.png --frame=210",
+    "still:overtake": "remotion still src/index.ts SectorFlowRanking out/frame-overtake.png --frame=255",
+    "still:finale": "remotion still src/index.ts SectorFlowRanking out/frame-finale.png --frame=340",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.286"
+  },
+  "devDependencies": {
+    "@remotion/cli": "^4.0.286",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.2"
+  }
+}
